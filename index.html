@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Executivo ITEX BRASIL</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @media print { 
+            body, html { margin: 0; padding: 0; background: white; }
+            @page { size: A4; margin: 15mm; }
+            .print-hidden { display: none !important; } 
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const LOGO_URL = "https://i.postimg.cc/FHf8yCNY/logotipo-itex-brasil-solucoes-integradas-para-o-segmento-de-acustica-em-sao-paulo-black-grey.png";
+        
+        const formatCurrency = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+        const formatDate = (d) => d ? d.split('-').reverse().join('/') : '';
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('dashboard');
+            
+            // Inicialização com recuperação de dados salvos no navegador
+            const [providers, setProviders] = useState(() => {
+                const savedProviders = localStorage.getItem('itex_providers');
+                return savedProviders ? JSON.parse(savedProviders) : [];
+            });
+            
+            const [payments, setPayments] = useState(() => {
+                const savedPayments = localStorage.getItem('itex_payments');
+                return savedPayments ? JSON.parse(savedPayments) : [];
+            });
+
+            // Funções de Auto-Save: Disparam automaticamente sempre que um dado é alterado
+            useEffect(() => {
+                localStorage.setItem('itex_providers', JSON.stringify(providers));
+            }, [providers]);
+
+            useEffect(() => {
+                localStorage.setItem('itex_payments', JSON.stringify(payments));
+            }, [payments]);
+
+            const [receipt, setReceipt] = useState(null);
+            const [unifiedReceipt, setUnifiedReceipt] = useState(null);
+
+            // --- COMPONENTE: DASHBOARD ---
+            const Dashboard = () => {
+                const activePayments = payments.filter(p => providers.find(prov => prov.id === p.providerId));
+                const totalPaid = activePayments.reduce((a, b) => a + b.total, 0);
+
+                return (
+                    <div className="space-y-6">
+                        <h2 className="text-2xl font-bold text-slate-800">Visão Geral Operacional</h2>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="bg-white p-6 border border-slate-200 rounded-lg shadow-sm">
+                                <p className="text-slate-500 text-sm font-medium mb-1">Total Desembolsado</p>
+                                <p className="text-3xl font-bold text-blue-900">{formatCurrency(totalPaid)}</p>
+                            </div>
+                            <div className="bg-white p-6 border border-slate-200 rounded-lg shadow-sm">
+                                <p className="text-slate-500 text-sm font-medium mb-1">Prestadores Ativos</p>
+                                <p className="text-3xl font-bold text-blue-900">{providers.length}</p>
+                            </div>
+                            <div className="bg-white p-6 border border-slate-200 rounded-lg shadow-sm">
+                                <p className="text-slate-500 text-sm font-medium mb-1">Lançamentos Realizados</p>
+                                <p className="text-3xl font-bold text-blue-900">{activePayments.length}</p>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            // --- COMPONENTE: PRESTADORES ---
+            const ProvidersTab = () => {
+                const [form, setForm] = useState({ name: '', cpf: '', role: '' });
+                const addProvider = (e) => {
+                    e.preventDefault();
+                    setProviders([...providers, {id: Date.now(), ...form}]);
+                    setForm({name:'', cpf:'', role:''});
+                };
+                return (
+                    <div className="space-y-6">
+                        <h2 className="text-2xl font-bold text-slate-800">Gestão de Prestadores</h2>
+                        <form className="bg-white p-6 border border-slate-200 rounded-lg grid grid-cols-1 md:grid-cols-3 gap-4 shadow-sm" onSubmit={addProvider}>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Nome Completo</label>
+                                <input required className="w-full border p-2 rounded" value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">CPF</label>
+                                <input required className="w-full border p-2 rounded" value={form.cpf} onChange={e => setForm({...form, cpf: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Função / Especialidade</label>
+                                <input required className="w-full border p-2 rounded" value={form.role} onChange={e => setForm({...form, role: e.target.value})} />
+                            </div>
+                            <button className="bg-blue-900 text-white p-3 rounded font-bold md:col-span-3 hover:bg-blue-800 transition-colors">Cadastrar Prestador</button>
+                        </form>
+                        
+                        <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+                            <table className="w-full text-left">
+                                <thead className="bg-slate-50"><tr className="border-b"><th className="p-4 font-medium text-slate-600">Nome</th><th className="p-4 font-medium text-slate-600">CPF</th><th className="p-4 font-medium text-slate-600 text-center">Ações</th></tr></thead>
+                                <tbody>
+                                    {providers.length === 0 && <tr><td colSpan="3" className="p-4 text-center text-slate-500">Nenhum prestador cadastrado.</td></tr>}
+                                    {providers.map(p => (
+                                        <tr key={p.id} className="border-b last:border-0 hover:bg-slate-50">
+                                            <td className="p-4 text-slate-800 font-medium">{p.name}</td>
+                                            <td className="p-4 text-slate-600">{p.cpf}</td>
+                                            <td className="p-4 text-center"><button className="text-red-600 hover:text-red-800 font-medium" onClick={() => setProviders(providers.filter(pr => pr.id !== p.id))}>Excluir</button></td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                );
+            };
+
+            // --- COMPONENTE: LANÇAMENTOS ---
+            const PaymentsTab = () => {
+                const [f, setF] = useState({ providerId: '', startDate: '', daysWorked: '', dailyRate: '', food: '', transport: '', others: '' });
+                
+                const add = (e) => {
+                    e.preventDefault();
+                    const d = parseInt(f.daysWorked) || 0;
+                    const unitDailyRate = parseFloat(f.dailyRate) || 0;
+                    const unitFood = parseFloat(f.food) || 0;
+                    const unitTransport = parseFloat(f.transport) || 0;
+                    const valOthers = parseFloat(f.others) || 0; // Valor fixo, não multiplica por dia
+
+                    const dailyRate = unitDailyRate * d;
+                    const food = unitFood * d;
+                    const transport = unitTransport * d;
+                    const total = dailyRate + food + transport + valOthers;
+
+                    const endDate = new Date(f.startDate + 'T00:00:00');
+                    endDate.setDate(endDate.getDate() + d - 1);
+                    
+                    setPayments([...payments, { 
+                        id: Date.now(), 
+                        providerId: parseInt(f.providerId),
+                        startDate: f.startDate, 
+                        endDate: endDate.toISOString().split('T')[0],
+                        daysWorked: d, 
+                        unitDailyRate, unitFood, unitTransport, 
+                        dailyRate, food, transport, others: valOthers, total 
+                    }]);
+                    setF({ providerId: '', startDate: '', daysWorked: '', dailyRate: '', food: '', transport: '', others: '' });
+                };
+
+                return (
+                    <div className="space-y-6">
+                        <h2 className="text-2xl font-bold text-slate-800">Lançar Pagamentos</h2>
+                        <form className="bg-white p-6 border border-slate-200 rounded-lg shadow-sm grid grid-cols-1 md:grid-cols-4 gap-4" onSubmit={add}>
+                            <div className="md:col-span-2">
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Prestador de Serviço</label>
+                                <select required className="w-full border p-2 rounded" value={f.providerId} onChange={e => setF({...f, providerId: e.target.value})}>
+                                    <option value="">Selecione...</option>
+                                    {providers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Data Início</label>
+                                <input type="date" required className="w-full border p-2 rounded" value={f.startDate} onChange={e => setF({...f, startDate: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Dias Trabalhados</label>
+                                <input type="number" min="1" step="1" required className="w-full border p-2 rounded" value={f.daysWorked} onChange={e => setF({...f, daysWorked: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Diária (R$/dia)</label>
+                                <input type="number" step="0.01" required className="w-full border p-2 rounded" value={f.dailyRate} onChange={e => setF({...f, dailyRate: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Alimentação (R$/dia)</label>
+                                <input type="number" step="0.01" required className="w-full border p-2 rounded" value={f.food} onChange={e => setF({...f, food: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Transporte (R$/dia)</label>
+                                <input type="number" step="0.01" required className="w-full border p-2 rounded" value={f.transport} onChange={e => setF({...f, transport: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Outros (Valor Fixo R$)</label>
+                                <input type="number" step="0.01" placeholder="Ex: 50.00" className="w-full border p-2 rounded bg-yellow-50" value={f.others} onChange={e => setF({...f, others: e.target.value})} />
+                            </div>
+                            <button className="bg-blue-900 text-white p-3 rounded font-bold md:col-span-4 hover:bg-blue-800 transition-colors">Confirmar Lançamento</button>
+                        </form>
+
+                        <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden mt-6">
+                            <table className="w-full text-left">
+                                <thead className="bg-slate-50"><tr className="border-b"><th className="p-4 font-medium text-slate-600">Prestador</th><th className="p-4 font-medium text-slate-600">Período</th><th className="p-4 font-medium text-slate-600 text-right">Valor Total</th><th className="p-4 font-medium text-slate-600 text-center">Ação</th></tr></thead>
+                                <tbody>
+                                    {payments.length === 0 && <tr><td colSpan="4" className="p-4 text-center text-slate-500">Nenhum pagamento registrado.</td></tr>}
+                                    {payments.map(p => (
+                                        <tr key={p.id} className="border-b last:border-0 hover:bg-slate-50">
+                                            <td className="p-4 text-slate-800 font-medium">{providers.find(pr => pr.id === p.providerId)?.name}</td>
+                                            <td className="p-4 text-slate-600">{formatDate(p.startDate)} a {formatDate(p.endDate)}</td>
+                                            <td className="p-4 text-right font-bold text-slate-800">{formatCurrency(p.total)}</td>
+                                            <td className="p-4 text-center"><button className="text-blue-600 hover:text-blue-800 font-medium" onClick={() => setReceipt(p)}>Gerar Recibo</button></td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                );
+            };
+
+            // --- COMPONENTE: HISTÓRICO GERAL ---
+            const HistoryTab = () => {
+                const [filterProvider, setFilterProvider] = useState('');
+                const [filterMonth, setFilterMonth] = useState('');
+                const [deleteModal, setDeleteModal] = useState(null); // Controle do modal de exclusão segura
+
+                const filteredPayments = payments.filter(p => {
+                    const matchProvider = filterProvider ? p.providerId === parseInt(filterProvider) : true;
+                    const matchMonth = filterMonth ? p.startDate.substring(0, 7) === filterMonth : true;
+                    return matchProvider && matchMonth;
+                });
+
+                const handleGenerateUnified = () => {
+                    setUnifiedReceipt({
+                        providerId: parseInt(filterProvider),
+                        month: filterMonth,
+                        payments: filteredPayments
+                    });
+                };
+
+                const executeDelete = () => {
+                    if (deleteModal.type === 'single') {
+                        setPayments(payments.filter(p => p.id !== deleteModal.id));
+                    } else if (deleteModal.type === 'bulk') {
+                        const filteredIds = filteredPayments.map(p => p.id);
+                        setPayments(payments.filter(p => !filteredIds.includes(p.id)));
+                    }
+                    setDeleteModal(null); // Fecha o modal após excluir
+                };
+
+                return (
+                    <div className="space-y-6">
+                        <h2 className="text-2xl font-bold text-slate-800">Histórico Geral e Fechamento</h2>
+                        
+                        <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm flex flex-col md:flex-row gap-4">
+                            <div className="flex-1">
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Filtrar por Prestador</label>
+                                <select className="w-full border p-2 rounded bg-slate-50" value={filterProvider} onChange={e => setFilterProvider(e.target.value)}>
+                                    <option value="">Todos os Prestadores</option>
+                                    {providers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                </select>
+                            </div>
+                            <div className="flex-1">
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Mês de Referência</label>
+                                <input type="month" className="w-full border p-2 rounded bg-slate-50" value={filterMonth} onChange={e => setFilterMonth(e.target.value)} />
+                            </div>
+                            <div className="flex items-end gap-2">
+                                <button 
+                                    className="bg-red-50 text-red-700 border border-red-200 p-2 px-4 rounded font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-red-100 transition-colors"
+                                    disabled={filteredPayments.length === 0}
+                                    onClick={() => setDeleteModal({ type: 'bulk' })}
+                                >
+                                    Excluir Listados
+                                </button>
+                                <button 
+                                    className="bg-blue-900 text-white p-2 px-6 rounded font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-blue-800 transition-colors"
+                                    disabled={!filterProvider || !filterMonth || filteredPayments.length === 0}
+                                    onClick={handleGenerateUnified}
+                                >
+                                    Gerar Recibo Unificado
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+                            <table className="w-full text-left text-sm">
+                                <thead className="bg-slate-50"><tr className="border-b"><th className="p-4 font-medium text-slate-600">Prestador</th><th className="p-4 font-medium text-slate-600">Período</th><th className="p-4 font-medium text-slate-600 text-right">Valor</th><th className="p-4 font-medium text-slate-600 text-center">Ações</th></tr></thead>
+                                <tbody>
+                                    {filteredPayments.length === 0 && <tr><td colSpan="4" className="p-4 text-center text-slate-500">Sem registros para o filtro selecionado.</td></tr>}
+                                    {filteredPayments.map(p => (
+                                        <tr key={p.id} className="border-b last:border-0 hover:bg-slate-50">
+                                            <td className="p-4">{providers.find(pr => pr.id === p.providerId)?.name || <span className="text-red-500 italic">Prestador Excluído</span>}</td>
+                                            <td className="p-4">{formatDate(p.startDate)} a {formatDate(p.endDate)}</td>
+                                            <td className="p-4 text-right font-medium">{formatCurrency(p.total)}</td>
+                                            <td className="p-4 text-center">
+                                                <button className="text-red-600 hover:text-red-800 font-medium" onClick={() => setDeleteModal({ type: 'single', id: p.id })}>Excluir</button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Modal de Exclusão Segura no Histórico */}
+                        {deleteModal && (
+                            <div className="fixed inset-0 bg-slate-900 bg-opacity-50 flex items-center justify-center z-50">
+                                <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full">
+                                    <h3 className="text-lg font-bold text-slate-800 mb-2">Confirmar Exclusão</h3>
+                                    <p className="text-sm text-slate-600 mb-6">
+                                        {deleteModal.type === 'bulk' 
+                                            ? `Atenção: Você está prestes a excluir TODOS os ${filteredPayments.length} lançamentos listados atualmente na tabela. Esta ação não pode ser desfeita.` 
+                                            : 'Tem certeza que deseja excluir permanentemente este lançamento específico? Esta ação não pode ser desfeita.'}
+                                    </p>
+                                    <div className="flex justify-end space-x-3">
+                                        <button onClick={() => setDeleteModal(null)} className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 border border-slate-300 rounded-md hover:bg-slate-200">Cancelar</button>
+                                        <button onClick={executeDelete} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700">Confirmar Exclusão</button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            // --- COMPONENTE: IMPRESSÃO DE RECIBO UNIFICADO ---
+            if (unifiedReceipt) {
+                const prov = providers.find(p => p.id === unifiedReceipt.providerId);
+                const totalUnified = unifiedReceipt.payments.reduce((a, b) => a + b.total, 0);
+                const [ano, mes] = unifiedReceipt.month.split('-');
+                
+                // Formatação segura do mês para português
+                const meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+                const nomeMes = meses[parseInt(mes) - 1];
+
+                return (
+                    <div className="p-10 bg-white max-w-4xl mx-auto border border-slate-200 shadow-xl mt-10 print-hidden relative">
+                        <div className="mb-6 flex justify-end gap-4 print-hidden">
+                            <button className="bg-slate-100 border border-slate-300 text-slate-700 p-2 px-6 rounded hover:bg-slate-200 font-medium" onClick={() => setUnifiedReceipt(null)}>Voltar ao Fechamento</button>
+                            <button className="bg-blue-900 text-white p-2 px-6 rounded hover:bg-blue-800 font-medium shadow-md" onClick={() => window.print()}>Imprimir Recibo Unificado</button>
+                        </div>
+                        <div className="border-2 border-slate-800 p-8">
+                            <div className="flex justify-center mb-6">
+                                <img src={LOGO_URL} alt="ITEX BRASIL" className="h-20" style={{ mixBlendMode: 'multiply' }} />
+                            </div>
+                            <div className="text-center mb-8 border-b-2 border-slate-800 pb-6">
+                                <h1 className="text-2xl font-bold uppercase tracking-wider">Recibo de Pagamento Unificado</h1>
+                                <p className="text-slate-500 mt-2 font-medium">Fechamento: {nomeMes.toUpperCase()} / {ano}</p>
+                            </div>
+
+                            <div className="mb-8 text-lg text-justify leading-relaxed">
+                                Recebi(emos) de <span className="font-bold uppercase">ITEX BRASIL LTDA</span>, a importância líquida de <span className="font-bold bg-slate-100 px-2 py-1 border border-slate-300">{formatCurrency(totalUnified)}</span>, referente à quitação unificada por serviços prestados na função de <span className="font-bold">{prov?.role}</span> durante o mês de <span className="font-bold">{nomeMes} de {ano}</span>, conforme o detalhamento exato dos períodos semanais abaixo.
+                            </div>
+
+                            <div className="mb-10">
+                                <h3 className="font-bold border-b border-slate-300 pb-2 mb-4 text-sm uppercase text-slate-600">Detalhamento dos Períodos Consolidados</h3>
+                                <table className="w-full text-sm border-collapse border border-slate-300">
+                                    <thead className="bg-slate-100">
+                                        <tr>
+                                            <th className="border border-slate-300 p-2 text-left">Período de Referência</th>
+                                            <th className="border border-slate-300 p-2 text-center">Dias</th>
+                                            <th className="border border-slate-300 p-2 text-right">Diárias</th>
+                                            <th className="border border-slate-300 p-2 text-right">Aliment.</th>
+                                            <th className="border border-slate-300 p-2 text-right">Transp.</th>
+                                            <th className="border border-slate-300 p-2 text-right">Outros</th>
+                                            <th className="border border-slate-300 p-2 text-right bg-slate-200">Subtotal</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {unifiedReceipt.payments.map((rp, idx) => (
+                                            <tr key={idx}>
+                                                <td className="border border-slate-300 p-2 font-medium">{formatDate(rp.startDate)} a {formatDate(rp.endDate)}</td>
+                                                <td className="border border-slate-300 p-2 text-center">{rp.daysWorked}</td>
+                                                <td className="border border-slate-300 p-2 text-right">{formatCurrency(rp.dailyRate)}</td>
+                                                <td className="border border-slate-300 p-2 text-right">{formatCurrency(rp.food)}</td>
+                                                <td className="border border-slate-300 p-2 text-right">{formatCurrency(rp.transport)}</td>
+                                                <td className="border border-slate-300 p-2 text-right text-blue-900">{formatCurrency(rp.others)}</td>
+                                                <td className="border border-slate-300 p-2 text-right font-bold bg-slate-50">{formatCurrency(rp.total)}</td>
+                                            </tr>
+                                        ))}
+                                        <tr className="bg-slate-200 font-bold border-t-2 border-slate-400">
+                                            <td colSpan="6" className="border border-slate-300 p-3 text-right uppercase tracking-wide">Total Geral Pago Neste Recibo:</td>
+                                            <td className="border border-slate-300 p-3 text-right text-base text-blue-900">{formatCurrency(totalUnified)}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div className="text-sm text-slate-600 mb-16">
+                                <p>Para clareza e fins legais, declaro ter recebido a quantia acima discriminada, correspondente à soma estrita de todos os períodos detalhados, dando plena e irrevogável quitação pelos serviços prestados nestas datas em favor da ITEX BRASIL LTDA.</p>
+                            </div>
+
+                            <div className="text-center mt-12">
+                                <p className="mb-12 text-sm text-slate-500">Local e Data: ____________________________, _____ de _______________ de _______.</p>
+                                <div className="w-2/3 mx-auto border-t border-slate-800 pt-2">
+                                    <p className="font-bold text-lg">{prov?.name}</p>
+                                    <p className="text-sm text-slate-600 mt-1">CPF: {prov?.cpf}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // --- COMPONENTE: IMPRESSÃO DE RECIBO (ÚNICO) ---
+            if (receipt) {
+                const prov = providers.find(p => p.id === receipt.providerId);
+                return (
+                    <div className="p-10 bg-white max-w-3xl mx-auto border border-slate-200 shadow-xl mt-10 print-hidden relative">
+                        <div className="mb-6 flex justify-end gap-4 print-hidden">
+                            <button className="bg-slate-100 border border-slate-300 text-slate-700 p-2 px-6 rounded hover:bg-slate-200 font-medium" onClick={() => setReceipt(null)}>Voltar ao Painel</button>
+                            <button className="bg-blue-900 text-white p-2 px-6 rounded hover:bg-blue-800 font-medium shadow-md" onClick={() => window.print()}>Imprimir Recibo Oficial</button>
+                        </div>
+                        <div className="border-2 border-slate-800 p-8">
+                            <div className="flex justify-center mb-6">
+                                <img src={LOGO_URL} alt="ITEX BRASIL" className="h-20" style={{ mixBlendMode: 'multiply' }} />
+                            </div>
+                            <div className="text-center mb-8 border-b-2 border-slate-800 pb-6">
+                                <h1 className="text-2xl font-bold uppercase tracking-wider">Recibo de Pagamento a Autônomo</h1>
+                                <p className="text-slate-500 mt-2 font-medium">Controle Interno - ID: {receipt.id}</p>
+                            </div>
+
+                            <div className="mb-8 text-lg text-justify leading-relaxed">
+                                Recebi(emos) de <span className="font-bold uppercase">ITEX BRASIL LTDA</span>, a importância líquida de <span className="font-bold bg-slate-100 px-2 py-1 border border-slate-300">{formatCurrency(receipt.total)}</span>, referente ao pagamento por serviços prestados na função de <span className="font-bold">{prov?.role}</span> durante o período de <span className="font-bold">{formatDate(receipt.startDate)} a {formatDate(receipt.endDate)}</span>.
+                            </div>
+
+                            <div className="mb-10">
+                                <h3 className="font-bold border-b border-slate-300 pb-2 mb-4 text-sm uppercase text-slate-600">Detalhamento dos Valores Calculados</h3>
+                                <table className="w-full text-sm">
+                                    <tbody>
+                                        <tr className="border-b border-slate-200">
+                                            <td className="py-2">Diárias <span className="text-slate-500">({receipt.daysWorked} dias x {formatCurrency(receipt.unitDailyRate)})</span>:</td>
+                                            <td className="text-right font-medium">{formatCurrency(receipt.dailyRate)}</td>
+                                        </tr>
+                                        <tr className="border-b border-slate-200">
+                                            <td className="py-2">Ajuda de Custo - Alimentação <span className="text-slate-500">({receipt.daysWorked} dias x {formatCurrency(receipt.unitFood)})</span>:</td>
+                                            <td className="text-right font-medium">{formatCurrency(receipt.food)}</td>
+                                        </tr>
+                                        <tr className="border-b border-slate-200">
+                                            <td className="py-2">Ajuda de Custo - Transporte <span className="text-slate-500">({receipt.daysWorked} dias x {formatCurrency(receipt.unitTransport)})</span>:</td>
+                                            <td className="text-right font-medium">{formatCurrency(receipt.transport)}</td>
+                                        </tr>
+                                        {receipt.others > 0 && (
+                                            <tr className="border-b border-slate-200 text-blue-900">
+                                                <td className="py-2">Outras Despesas <span className="text-slate-500">(Valor Fixo)</span>:</td>
+                                                <td className="text-right font-medium">{formatCurrency(receipt.others)}</td>
+                                            </tr>
+                                        )}
+                                        <tr className="bg-slate-100 font-bold"><td className="py-4 px-2">TOTAL PAGO NESTE RECIBO:</td><td className="text-right py-4 px-2 text-base">{formatCurrency(receipt.total)}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div className="text-sm text-slate-600 mb-16">
+                                <p>Para clareza e fins legais, declaro ter recebido a quantia acima discriminada, dando plena e irrevogável quitação pelos serviços prestados no período correspondente.</p>
+                            </div>
+
+                            <div className="text-center mt-12">
+                                <p className="mb-12 text-sm text-slate-500">Local e Data: ____________________________, _____ de _______________ de _______.</p>
+                                <div className="w-2/3 mx-auto border-t border-slate-800 pt-2">
+                                    <p className="font-bold text-lg">{prov?.name}</p>
+                                    <p className="text-sm text-slate-600 mt-1">CPF: {prov?.cpf}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // --- ESTRUTURA PRINCIPAL (LAYOUT) ---
+            return (
+                <div className="flex h-screen w-full overflow-hidden">
+                    <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col print-hidden">
+                        <div className="p-6 border-b border-slate-800 flex justify-center bg-slate-900">
+                            <img src={LOGO_URL} alt="ITEX BRASIL" className="h-10 object-contain brightness-0 invert" />
+                        </div>
+                        <nav className="flex-1 py-6 space-y-1">
+                            <button onClick={() => setActiveTab('dashboard')} className={`w-full text-left px-6 py-3 text-sm font-medium transition-colors ${activeTab === 'dashboard' ? 'bg-blue-800 text-white border-l-4 border-blue-400' : 'hover:bg-slate-800 hover:text-white border-l-4 border-transparent'}`}>Dashboard</button>
+                            <button onClick={() => setActiveTab('providers')} className={`w-full text-left px-6 py-3 text-sm font-medium transition-colors ${activeTab === 'providers' ? 'bg-blue-800 text-white border-l-4 border-blue-400' : 'hover:bg-slate-800 hover:text-white border-l-4 border-transparent'}`}>Prestadores</button>
+                            <button onClick={() => setActiveTab('payments')} className={`w-full text-left px-6 py-3 text-sm font-medium transition-colors ${activeTab === 'payments' ? 'bg-blue-800 text-white border-l-4 border-blue-400' : 'hover:bg-slate-800 hover:text-white border-l-4 border-transparent'}`}>Lançamentos</button>
+                            <button onClick={() => setActiveTab('history')} className={`w-full text-left px-6 py-3 text-sm font-medium transition-colors ${activeTab === 'history' ? 'bg-blue-800 text-white border-l-4 border-blue-400' : 'hover:bg-slate-800 hover:text-white border-l-4 border-transparent'}`}>Histórico Geral</button>
+                        </nav>
+                    </aside>
+                    <main className="flex-1 p-8 overflow-auto print-hidden bg-slate-50">
+                        {activeTab === 'dashboard' && <Dashboard />}
+                        {activeTab === 'providers' && <ProvidersTab />}
+                        {activeTab === 'payments' && <PaymentsTab />}
+                        {activeTab === 'history' && <HistoryTab />}
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
